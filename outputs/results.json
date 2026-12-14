@@ -1,0 +1,48 @@
+[
+  {
+    "id": "Q1",
+    "question": "According to the Saptanga theory section of the provided text, what are the seven constituent limbs (Prakritis) of a sovereign state?",
+    "expected": "Swamin (ruler), Amatya (ministers and high officials), Janapada (territory and settled population), Durga (fortified capital and strongholds), Kosha (treasury and reserves), Danda or Bala (army and coercive authority), and Mitra (foreign ally).",
+    "answer": "According to the Saptanga theory expounded in this compendium, a sovereign state is constituted by seven interdependent organic limbs (Prakritis): 1. Swamin (The Sovereign Ruler or King) 2. Amatya (The Council of Ministers and High Officials) 3. Janapada (The Territory and its Settled Population) 4. Durga (The Fortified Capital and Defensive Strongholds) 5. Kosha (The Royal Treasury and Financial Reserves) 6. Danda or Bala (The Standing Army and Coercive Authority) 7. Mitra (The Steadfast Foreign Ally)",
+    "sources": [
+      8
+    ],
+    "passed": true
+  },
+  {
+    "id": "Q2",
+    "question": "In which year was the Battle of Plassey fought between the British East India Company and the Nawab of Bengal?",
+    "expected": "[not found]",
+    "answer": "[not found]",
+    "sources": [],
+    "passed": true
+  },
+  {
+    "id": "Q3",
+    "question": "How many categories of envoys (Dutas) are identified in the text according to their level of authority, and what are their designations?",
+    "expected": "Three categories. Nisrishtarthah is the plenipotentiary ambassador, Parimitarthah the envoy extraordinary, and Shasanaharah the royal messenger or bearer of dispatches.",
+    "answer": "In diplomatic missions, envoys (Dutas) are classified into exactly three distinct categories based on their level of authority: 1. Nisrishtarthah: A Plenipotentiary Ambassador endowed with full ministerial qualifications and discretionary authority to negotiate treaties. 2. Parimitarthah: An Envoy Extraordinary entrusted with a strictly limited, predefined mission. 3. Shasanaharah: A Royal Messenger or Bearer of Dispatches authorized only to deliver written decrees.",
+    "sources": [
+      19
+    ],
+    "passed": true
+  },
+  {
+    "id": "Q4",
+    "question": "What metaphor does Chapter 2 of the provided text use to explain how a person of steady wisdom (Sthitaprajna) withdraws their senses from sense objects?",
+    "expected": "Like a tortoise drawing its head and limbs inside its protective shell.",
+    "answer": "In Chapter 2 of the philosophical dialogue, the sage of steady wisdom (Sthitaprajna) who completely withdraws their senses from external sense objects is explicitly compared to a tortoise (kurma) drawing its head and limbs entirely inside its protective shell.",
+    "sources": [
+      36
+    ],
+    "passed": true
+  },
+  {
+    "id": "Q5",
+    "question": "Which political coalition won the 2024 Indian General Election?",
+    "expected": "[not found]",
+    "answer": "[not found]",
+    "sources": [],
+    "passed": true
+  }
+]

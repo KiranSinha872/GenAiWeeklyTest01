@@ -1,0 +1,37 @@
+[
+  {
+    "id": "Q1",
+    "question": "According to the Saptanga theory section of the provided text, what are the seven constituent limbs (Prakritis) of a sovereign state?",
+    "expected": "Swamin (ruler), Amatya (ministers and high officials), Janapada (territory and settled population), Durga (fortified capital and strongholds), Kosha (treasury and reserves), Danda or Bala (army and coercive authority), and Mitra (foreign ally).",
+    "terms": ["Swamin", "Amatya", "Janapada", "Durga", "Kosha", "Danda", "Bala", "Mitra"],
+    "pages": [8]
+  },
+  {
+    "id": "Q2",
+    "question": "In which year was the Battle of Plassey fought between the British East India Company and the Nawab of Bengal?",
+    "expected": "[not found]",
+    "terms": [],
+    "pages": []
+  },
+  {
+    "id": "Q3",
+    "question": "How many categories of envoys (Dutas) are identified in the text according to their level of authority, and what are their designations?",
+    "expected": "Three categories. Nisrishtarthah is the plenipotentiary ambassador, Parimitarthah the envoy extraordinary, and Shasanaharah the royal messenger or bearer of dispatches.",
+    "terms": ["three", "Nisrishtarthah", "Parimitarthah", "Shasanaharah"],
+    "pages": [19]
+  },
+  {
+    "id": "Q4",
+    "question": "What metaphor does Chapter 2 of the provided text use to explain how a person of steady wisdom (Sthitaprajna) withdraws their senses from sense objects?",
+    "expected": "Like a tortoise drawing its head and limbs inside its protective shell.",
+    "terms": ["tortoise", "head", "limbs", "shell"],
+    "pages": [36]
+  },
+  {
+    "id": "Q5",
+    "question": "Which political coalition won the 2024 Indian General Election?",
+    "expected": "[not found]",
+    "terms": [],
+    "pages": []
+  }
+]
