@@ -4,25 +4,26 @@ Project 5 answers questions about governance, diplomacy and philosophy using the
 
 ## Run the project
 
-Use Python 3.13. Save your instructor-provided copy of the assigned PDF to `data/arthashastra_and_gita_compendium_50p.pdf`. The assessment corpus carries a distribution restriction. The PDF, local index and model cache stay on the machine running the project.
+Use Python 3.13. Save your instructor-provided copy of the assigned PDF to `data/arthashastra_and_gita_compendium_50p.pdf`. The assessment corpus carries a distribution restriction. The PDF, local index and model cache stay on the machine running the project. If pip needs to build llama.cpp, install a C++ compiler first (Xcode Command Line Tools on macOS).
 
 ```bash
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-cp .env.example .env
+test -f .env || cp .env.example .env
 ```
 
-Install a C++ compiler if the Python installer needs to build llama.cpp (on macOS, use Xcode Command Line Tools). Download the pinned local answer model once, approximately 1.1 GB. The first ingestion also downloads MiniLM weights, approximately 83 MB.
+Download the pinned local answer model once, approximately 1.1 GB. The first ingestion also downloads MiniLM weights, approximately 83 MB.
 
 ```bash
 mkdir -p db
 curl --fail --location --retry 2 \
   https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf \
   -o db/qwen2.5-1.5b-instruct-q4_k_m.gguf
+python -c "import hashlib, pathlib; p = pathlib.Path('db/qwen2.5-1.5b-instruct-q4_k_m.gguf'); print(hashlib.file_digest(p.open('rb'), 'sha256').hexdigest())"
 ```
 
-Model SHA-256: `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e`. After setup, retrieval and generation run locally without an API key. The optional `RAG_MODEL_PATH` environment variable points to an alternate location for the same model.
+Compare the printed SHA-256 digest with `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e`. After setup, retrieval and generation run locally without an API key. A locally configured `GEMINI_API_KEY` is unused by this implementation. The optional `RAG_MODEL_PATH` environment variable points to an alternate location for the same model.
 
 ```bash
 python -m rag.ingest
@@ -42,14 +43,22 @@ print(result["answer"], result["sources"])
 1. **Ingest the assigned text.** `rag/ingest.py` checks the PDF fingerprint, then uses pypdf to read each physical page. It joins wrapped lines while preserving paragraph and list boundaries.
 2. **Split within each page.** LangChain's recursive character splitter targets 1,100 characters with up to 160 characters of overlap. Each chunk receives a stable ID and a one-based source page.
 3. **Embed and persist.** Chroma's ONNX implementation of all-MiniLM-L6-v2 generates 384-dimensional embeddings locally. ChromaDB stores vectors, passages and page metadata in `db/chroma/`. Repeating ingestion skips IDs already indexed and resumes after an interrupted batch.
-4. **Retrieve.** `rag/ask.py` reopens the collection, embeds the question and retrieves the six nearest chunks using cosine distance. A missing or incomplete index raises an operational error.
-5. **Generate and verify.** Qwen2.5-1.5B-Instruct runs locally through llama.cpp. It considers chunks with cosine distance at most 0.65 and within 0.12 of the nearest hit. It selects one answer-bearing passage by ID, or returns zero when evidence is insufficient. Numbered lists stay with their introduction. Python validates the ID, copies the passage and attaches its stored page. An abstention, an invalid ID or no sufficiently close chunk yields the exact fallback. A question that needs evidence spread across several passages can also produce an abstention. Model and index errors surface separately. The distance threshold can miss a heavily paraphrased question, and passage selection can still select a related passage, so citations matter.
+4. **Retrieve.** `rag/ask.py` embeds the question and retrieves six candidate chunks from ChromaDB using cosine distance. It keeps chunks within 0.65 distance and 0.12 of the best hit. When none qualify, it searches the stored text for distinctive query words, ranks chunks by inverse document frequency and considers up to three. This recovers short questions such as “What is Kosha?” The fallback scans the 50-page corpus without recomputing embeddings.
+5. **Select and check the evidence.** Local Qwen2.5-1.5B-Instruct selects a passage by ID or returns zero. A second call receives only that passage and question, with instructions to report missing details. If both checks succeed, Python copies the selected passage and attaches its one-based page. Empty retrieval, invalid IDs and model abstentions produce the required fallback. A missing index or model raises a setup error.
+
+Each returned answer comes from one passage. Questions that require combining passages can be missed, and the model can still misjudge whether a related passage answers a question.
 
 The separate ingestion and question-answering modules follow the course repository's [ingest.py](https://github.com/provks/GenAI/blob/78c8d10fcb0990d4f7526b56e6db44ce4aac727c/rag/ingest.py) and [ask.py](https://github.com/provks/GenAI/blob/78c8d10fcb0990d4f7526b56e6db44ce4aac727c/rag/ask.py). This version uses local embeddings, persistent chunk IDs and verified excerpts to meet the assessment requirements.
 
 ## Assessment
 
-The five questions and PDF-derived expectations live in [assessment/questions.json](assessment/questions.json). The runner calls the same public `answer` function for every question. It checks required names or phrases and page citations for supported answers, and exact answer text plus an empty source list for missing answers. The retrieval and generation code never reads the assessment file.
+The five questions and PDF-derived expectations live in [assessment/questions.json](assessment/questions.json). The runner calls the same public `answer` function for every question. For supported answers it checks the expected terms, the page number and the presence of the entire excerpt on the original PDF page. For missing answers it checks the exact fallback and empty source list. A failed run prints its results and preserves the last successful submission files. The retrieval and generation code never reads the assessment file.
+
+After ingestion, run the additional regression checks with the same local model and index.
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ### Recorded execution
 

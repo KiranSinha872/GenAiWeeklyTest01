@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -40,24 +41,80 @@ def answer_blocks(document: str):
     return blocks
 
 
+def retrieve_documents(collection, question: str):
+    hits = collection.query(
+        query_embeddings=encoder()([question]),
+        n_results=min(6, collection.count()),
+        include=["documents", "metadatas", "distances"],
+    )
+    cutoff = min(0.65, hits["distances"][0][0] + 0.12)
+    matches = [
+        (text, meta) for text, meta, distance in
+        zip(hits["documents"][0], hits["metadatas"][0], hits["distances"][0])
+        if distance <= cutoff
+    ]
+    if matches:
+        return matches
+
+    # Short names can be exact matches even when their vector similarity is low.
+    # For this small corpus, count query-word occurrences across persisted chunks.
+    words = set(re.findall(r"[^\W_]{4,}", question.casefold()))
+    records = collection.get(include=["documents", "metadatas"])
+    documents = list(zip(records["documents"], records["metadatas"]))
+    overlaps = [words.intersection(re.findall(r"[^\W_]{4,}", text.casefold()))
+                for text, _ in documents]
+    frequency = Counter(word for overlap in overlaps for word in overlap)
+    rare = {word for word, count in frequency.items() if count <= max(2, len(documents) // 20)}
+    scores = [sum(1 / frequency[word] for word in overlap & rare) for overlap in overlaps]
+    ranked = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
+    return [documents[i] for i in ranked[:3] if scores[i] > 0]
+
+
+def select_passage(question, passages):
+    schema = {"type": "object", "properties": {"id": {"type": "integer"}},
+              "required": ["id"], "additionalProperties": False}
+    response = language_model().create_chat_completion(
+        messages=[
+            {"role": "system", "content": INSTRUCTION},
+            {"role": "user", "content": json.dumps({"question": question, "passages": passages},
+                                                   ensure_ascii=False)},
+        ],
+        response_format={"type": "json_object", "schema": schema},
+        temperature=0, max_tokens=32, seed=42,
+    )
+    choice = response["choices"][0]
+    if choice["finish_reason"] != "stop":
+        raise RuntimeError("Local generation did not produce a complete selection.")
+    return json.loads(choice["message"]["content"])["id"]
+
+
+def can_answer(question, passage):
+    # Ask independently using only this passage. Free-form output can veto a
+    # selection, but never contributes words or citations to the actual answer.
+    response = language_model().create_chat_completion(
+        messages=[
+            {"role": "system", "content": "Answer the question from the passage. Give a short "
+             "direct answer only. If the requested detail is missing, reply UNKNOWN. "
+             "A passage on the same topic can still lack the answer."},
+            {"role": "user", "content": f"Passage: {passage}\nQuestion: {question}"},
+        ],
+        temperature=0, max_tokens=384, seed=42,
+    )
+    choice = response["choices"][0]
+    if choice["finish_reason"] != "stop":
+        raise RuntimeError("Local generation did not finish the evidence check.")
+    reply = choice["message"]["content"].strip()
+    return bool(reply) and not re.search(r"\bUNKNOWN\b", reply, re.IGNORECASE)
+
+
 def answer(question: str) -> dict:
     """Returns {"answer": <str>, "sources": [<one-based PDF page>, ...]}."""
     missing = {"answer": "[not found]", "sources": []}
     if not question.strip():
         return missing
-    collection = ready_collection()
-    hits = collection.query(query_embeddings=encoder()([question]),
-                            n_results=min(6, collection.count()),
-                            include=["documents", "metadatas", "distances"])
-
-    # The model can select only text from the current retrieval, with local metadata.
     candidates = []
     seen = set()
-    for document, metadata, distance in zip(
-        hits["documents"][0], hits["metadatas"][0], hits["distances"][0]
-    ):
-        if distance > min(0.65, hits["distances"][0][0] + 0.12):
-            continue
+    for document, metadata in retrieve_documents(ready_collection(), question):
         for block in answer_blocks(document):
             is_heading = block.isupper() or re.match(r"^Page \d+ of \d+ \|", block)
             if block not in seen and not is_heading:
@@ -67,21 +124,12 @@ def answer(question: str) -> dict:
         return missing
 
     passages = [{"id": i, "text": text} for i, (text, _) in enumerate(candidates, 1)]
-    response = language_model().create_chat_completion(
-        messages=[{"role": "system", "content": INSTRUCTION},
-                  {"role": "user", "content": json.dumps({"question": question, "passages": passages})}],
-        response_format={"type": "json_object", "schema": {
-            "type": "object", "properties": {"id": {"type": "integer"}},
-            "required": ["id"], "additionalProperties": False}},
-        temperature=0, max_tokens=128, seed=42,
-    )
-    choice = response["choices"][0]
-    if choice["finish_reason"] != "stop":
-        raise RuntimeError("Local generation did not produce a complete selection.")
-    index = json.loads(choice["message"]["content"])["id"]
+    index = select_passage(question, passages)
     if type(index) is not int or not 1 <= index <= len(candidates):
         return missing
     text, page = candidates[index - 1]
+    if not can_answer(question, text):
+        return missing
     return {"answer": " ".join(text.split()), "sources": [page]}
 
 
